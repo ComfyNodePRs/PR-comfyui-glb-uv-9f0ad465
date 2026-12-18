@@ -20,11 +20,18 @@ from mathutils import Matrix
 def import_glb(path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=path)
-    for ob in list(bpy.context.scene.objects):
-        if ob.type == "MESH":
-            ob.data.transform(ob.matrix_world)
-            ob.matrix_world = Matrix.Identity(4)
-    return [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    for ob in meshes:
+        if ob.data.users > 1:
+            ob.data = ob.data.copy()
+        world = ob.matrix_world.copy()
+        ob.parent = None
+        ob.data.transform(world)
+        ob.matrix_world = Matrix.Identity(4)
+        ob.scale = (1.0, 1.0, 1.0)
+        ob.rotation_euler = (0.0, 0.0, 0.0)
+        ob.location = (0.0, 0.0, 0.0)
+    return meshes
 
 
 def classify(ob, scene_size):
@@ -36,7 +43,7 @@ def classify(ob, scene_size):
     r = np.hypot(co[:, 0] - cx, co[:, 1] - cy)
     if r.mean() > 0 and r.std() / r.mean() < 0.15 and np.ptp(co[:, 2]) > 0:
         return "planar" if np.ptp(co[:, 2]) <= 0.5 * r.mean() else "revolve"
-    if dims[2] > 0 and dims[0] / dims[2] > 2.0:
+    if dims[2] > 0 and dims[0] / dims[2] > 2.0 and dims[1] / dims[2] < 2.5:
         return "cylinder"
     return "cube"
 
