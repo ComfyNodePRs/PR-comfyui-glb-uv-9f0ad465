@@ -1,5 +1,7 @@
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -10,11 +12,47 @@ from PIL import Image
 WORKER = Path(__file__).with_name("worker.py")
 
 
+BPY_PIN = "bpy==5.2.5"
+PYTHON_PIN = "3.13.15"
+
+
+def _cache_root():
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+
+
+def _dust_python():
+    """Reuse the bpy environment that comfyui_dust already built, if it is there (no download)."""
+    for candidate in sorted((_cache_root() / "comfyui_dust").glob("sand3d-py*/bin/python")):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def _uv_cmd():
+    if shutil.which("uv"):
+        return ["uv"]
+    subprocess.run([sys.executable, "-m", "pip", "install", "--user", "-q", "uv"], check=True)
+    return [sys.executable, "-m", "uv"]
+
+
+def _own_python():
+    """Build a private environment with bpy, pinned like comfyui_dust does (uv, Python 3.13)."""
+    env = _cache_root() / "comfyui-glb-uv" / "env"
+    python = env / "bin" / "python"
+    if python.is_file():
+        return str(python)
+    uv = _uv_cmd()
+    env.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([*uv, "venv", "--python", PYTHON_PIN, str(env)], check=True)
+    subprocess.run([*uv, "pip", "install", "--python", str(python), BPY_PIN, "numpy"], check=True)
+    return str(python)
+
+
 def _python():
-    python = os.environ.get("GLB_UV_PYTHON")
-    if not python:
-        raise RuntimeError("Set GLB_UV_PYTHON to a Python interpreter that has bpy installed.")
-    return python
+    explicit = os.environ.get("GLB_UV_PYTHON")
+    if explicit:
+        return explicit
+    return _dust_python() or _own_python()
 
 
 def _run(args):

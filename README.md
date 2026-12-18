@@ -18,11 +18,15 @@ Unwrap UVs per part on a GLB, then paint it with PBR maps (basecolor, normal, ro
   - Each part is classified before any edit, so the order of parts does not change the result.
 - **GLB Apply PBR Maps**: assigns basecolor, normal and roughness maps (for example from Comfy Tatami) to a GLB that already has UV coordinates. An optional second set (`*_b`) and a mapping (part name → `"b"`) let some parts use another material, for example wood for the frame and linen for the upholstery.
 
-Blender (bpy) runs the geometry work in a separate interpreter: set `GLB_UV_PYTHON` to a Python that has `bpy`.
+Blender (bpy) runs the geometry work in a separate interpreter. It is found in this order:
+
+1. `GLB_UV_PYTHON`, if set (a Python that has `bpy`).
+2. The bpy environment that `comfyui_dust` already built in the cache (no download).
+3. Otherwise, the pack builds its own pinned environment on first use (`bpy 5.2.5`, Python 3.13, via uv). That first run downloads about 400 MB and needs about 1.2 GB of disk.
 
 ## Install
 
-Clone this repo into `ComfyUI/custom_nodes/`, then set `GLB_UV_PYTHON` to a Python that has `bpy` installed (Python 3.11+, `pip install bpy`).
+Clone this repo into `ComfyUI/custom_nodes/` (or install it with ComfyUI-Manager). Nothing else is needed: the bpy environment is found or built automatically.
 
 ## Method
 
