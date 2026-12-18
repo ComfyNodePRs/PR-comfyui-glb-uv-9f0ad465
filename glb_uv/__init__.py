@@ -53,6 +53,7 @@ class GLBLoad:
 
 
 class GLBUnwrapParts:
+    OUTPUT_NODE = True
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"glb_path": ("STRING", {"forceInput": True}),
@@ -69,6 +70,7 @@ class GLBUnwrapParts:
 
 
 class GLBApplyPBRMaps:
+    OUTPUT_NODE = True
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"glb_path": ("STRING", {"forceInput": True}),
