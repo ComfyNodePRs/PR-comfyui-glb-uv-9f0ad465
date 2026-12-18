@@ -24,3 +24,11 @@ Clone this repo into `ComfyUI/custom_nodes/`, then set `GLB_UV_PYTHON` to a Pyth
 ## Method
 
 Unwrapping is per part, not one global cut, so each part keeps its texel density. Seams are placed where the surface is hidden (back of a body, underside of a panel).
+
+## GLB Name Parts (optional LLM)
+
+Maps each mesh part name to a material (wood, fabric, metal, leaf, stone).
+
+- Without configuration, keyword rules are used (for example `leg`, `rail`, `frame` become wood).
+- With an OpenAI-compatible endpoint: set `GLB_UV_LLM_URL` (for example `http://127.0.0.1:8000/v1/chat/completions`), `GLB_UV_LLM_MODEL`, and optionally `GLB_UV_LLM_KEY`, then enable `use_llm` on the node.
+- The result is a JSON object (part name → material). It is not yet used by GLB Apply PBR Maps, which applies one material to every part.

@@ -92,7 +92,62 @@ class GLBApplyPBRMaps:
             _run(["apply", glb_path, str(out), base, nrm, rough])
         return (str(out),)
 
+WOOD_KEYS = ("leg", "foundation", "rail", "support", "frame", "wood", "bark", "trunk")
 
-NODE_CLASS_MAPPINGS = {"GLBLoad": GLBLoad, "GLBUnwrapParts": GLBUnwrapParts, "GLBApplyPBRMaps": GLBApplyPBRMaps}
-NODE_DISPLAY_NAME_MAPPINGS = {"GLBLoad": "GLB Load", "GLBUnwrapParts": "GLB Unwrap Parts",
+
+def _keyword_materials(names):
+    return {n: ("wood" if any(k in n.lower() for k in WOOD_KEYS) else "fabric") for n in names}
+
+
+def _llm_materials(names, url, model, api_key):
+    import json as _json
+    import urllib.request
+    prompt = ("For each 3D part name below, answer with its material: wood, fabric, metal, leaf or stone. "
+              "Reply with a JSON object mapping each name to its material, nothing else.\n" + "\n".join(names))
+    body = _json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0}).encode()
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(url, data=body, headers=headers)
+    reply = _json.load(urllib.request.urlopen(req, timeout=60))["choices"][0]["message"]["content"]
+    start, end = reply.find("{"), reply.rfind("}") + 1
+    return _json.loads(reply[start:end])
+
+
+class GLBNameParts:
+    """Optional: map each part name to a material. Without GLB_UV_LLM_URL, keyword rules are used."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"glb_path": ("STRING", {"forceInput": True})},
+                "optional": {"use_llm": ("BOOLEAN", {"default": False})}}
+
+    RETURN_TYPES = ("STRING",)
+    FUNCTION = "run"
+    CATEGORY = "3d/uv"
+
+    def run(self, glb_path, use_llm=False):
+        import json as _json
+        names = _part_names(glb_path)
+        mapping = None
+        if use_llm and os.environ.get("GLB_UV_LLM_URL"):
+            mapping = _llm_materials(names, os.environ["GLB_UV_LLM_URL"],
+                                     os.environ.get("GLB_UV_LLM_MODEL", ""), os.environ.get("GLB_UV_LLM_KEY", ""))
+        if not mapping:
+            mapping = _keyword_materials(names)
+        return (_json.dumps(mapping, ensure_ascii=False),)
+
+
+def _part_names(glb_path):
+    import struct
+    import json as _json
+    data = Path(glb_path).read_bytes()
+    length = struct.unpack("<I", data[12:16])[0]
+    gltf = _json.loads(data[20:20 + length])
+    return [n.get("name", f"part{i}") for i, n in enumerate(gltf.get("nodes", [])) if "mesh" in n]
+
+
+NODE_CLASS_MAPPINGS = {"GLBNameParts": GLBNameParts, "GLBLoad": GLBLoad, "GLBUnwrapParts": GLBUnwrapParts, "GLBApplyPBRMaps": GLBApplyPBRMaps}
+NODE_DISPLAY_NAME_MAPPINGS = {"GLBNameParts": "GLB Name Parts (LLM optionnel)", "GLBLoad": "GLB Load", "GLBUnwrapParts": "GLB Unwrap Parts",
                               "GLBApplyPBRMaps": "GLB Apply PBR Maps"}
