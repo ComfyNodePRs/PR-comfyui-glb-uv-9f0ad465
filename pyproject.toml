@@ -7,9 +7,9 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 
 [project.urls]
-Repository = "https://github.com/maelysjusseaux/comfyui-glb-uv"
+Repository = "https://github.com/maepopi/comfyui-glb-uv"
 
 [tool.comfy]
 PublisherId = "maelys"
 DisplayName = "GLB UV unwrap"
-Icon = "https://raw.githubusercontent.com/maelysjusseaux/comfyui-glb-uv/main/icon.png"
+Icon = "https://raw.githubusercontent.com/maepopi/comfyui-glb-uv/main/icon.png"
