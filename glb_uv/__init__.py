@@ -71,72 +71,35 @@ class GLBUnwrapParts:
 
 class GLBApplyPBRMaps:
     OUTPUT_NODE = True
+
     @classmethod
     def INPUT_TYPES(cls):
+        maps = {"basecolor": ("IMAGE",), "normal": ("IMAGE",), "roughness": ("IMAGE",)}
         return {"required": {"glb_path": ("STRING", {"forceInput": True}),
-                             "basecolor": ("IMAGE",),
-                             "normal": ("IMAGE",),
-                             "roughness": ("IMAGE",),
-                             "output_name": ("STRING", {"default": "textured"})}}
+                             "basecolor": ("IMAGE",), "normal": ("IMAGE",), "roughness": ("IMAGE",),
+                             "output_name": ("STRING", {"default": "textured"})},
+                "optional": {"mapping": ("STRING", {"forceInput": True}),
+                             "basecolor_b": ("IMAGE",), "normal_b": ("IMAGE",), "roughness_b": ("IMAGE",)}}
 
     RETURN_TYPES = ("STRING",)
     FUNCTION = "run"
     CATEGORY = "3d/uv"
 
-    def run(self, glb_path, basecolor, normal, roughness, output_name):
+    def run(self, glb_path, basecolor, normal, roughness, output_name, mapping=None,
+            basecolor_b=None, normal_b=None, roughness_b=None):
         out = _output_path(output_name)
         with tempfile.TemporaryDirectory() as tmp:
-            base = _image_to_png(basecolor, tmp, "basecolor")
-            nrm = _image_to_png(normal, tmp, "normal")
-            rough = _image_to_png(roughness, tmp, "roughness")
-            _run(["apply", glb_path, str(out), base, nrm, rough])
+            set_a = _write_set(tmp, "a", basecolor, normal, roughness)
+            set_b = _write_set(tmp, "b", basecolor_b, normal_b, roughness_b) if basecolor_b is not None else ""
+            _run(["apply", glb_path, str(out), mapping or "{}", set_a, set_b])
         return (str(out),)
 
-WOOD_KEYS = ("leg", "foundation", "rail", "support", "frame", "wood", "bark", "trunk")
 
-
-def _keyword_materials(names):
-    return {n: ("wood" if any(k in n.lower() for k in WOOD_KEYS) else "fabric") for n in names}
-
-
-def _llm_materials(names, url, model, api_key):
-    import json as _json
-    import urllib.request
-    prompt = ("For each 3D part name below, answer with its material: wood, fabric, metal, leaf or stone. "
-              "Reply with a JSON object mapping each name to its material, nothing else.\n" + "\n".join(names))
-    body = _json.dumps({"model": model, "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0}).encode()
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    req = urllib.request.Request(url, data=body, headers=headers)
-    reply = _json.load(urllib.request.urlopen(req, timeout=60))["choices"][0]["message"]["content"]
-    start, end = reply.find("{"), reply.rfind("}") + 1
-    return _json.loads(reply[start:end])
-
-
-class GLBNameParts:
-    """Optional: map each part name to a material. Without GLB_UV_LLM_URL, keyword rules are used."""
-
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {"glb_path": ("STRING", {"forceInput": True})},
-                "optional": {"use_llm": ("BOOLEAN", {"default": False})}}
-
-    RETURN_TYPES = ("STRING",)
-    FUNCTION = "run"
-    CATEGORY = "3d/uv"
-
-    def run(self, glb_path, use_llm=False):
-        import json as _json
-        names = _part_names(glb_path)
-        mapping = None
-        if use_llm and os.environ.get("GLB_UV_LLM_URL"):
-            mapping = _llm_materials(names, os.environ["GLB_UV_LLM_URL"],
-                                     os.environ.get("GLB_UV_LLM_MODEL", ""), os.environ.get("GLB_UV_LLM_KEY", ""))
-        if not mapping:
-            mapping = _keyword_materials(names)
-        return (_json.dumps(mapping, ensure_ascii=False),)
+def _write_set(directory, tag, basecolor, normal, roughness):
+    prefix = str(Path(directory) / f"{tag}_")
+    for name, image in (("basecolor", basecolor), ("normal", normal), ("roughness", roughness)):
+        _image_to_png(image, directory, f"{tag}_{name}")
+    return prefix
 
 
 def _part_names(glb_path):

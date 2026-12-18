@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-glb-uv"
 description = "ComfyUI nodes to unwrap GLB meshes per part and apply PBR texture maps."
-version = "0.3.0"
+version = "0.4.0"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
